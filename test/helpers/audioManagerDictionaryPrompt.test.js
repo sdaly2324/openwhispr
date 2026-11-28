@@ -281,7 +281,11 @@ test("paths with no provider limit still send a long personal list whole", async
     assert.ok(prompt.endsWith(", Piha"));
   });
 
-  await t.test("local whisper is sent the same string the echo check reads", async () => {
+  // Fork patch (sdaly2324): local whisper is never sent the dictionary. As an
+  // initial_prompt it made long dictations collapse to one tag ([Music], [BEEP]);
+  // replayed audio was 24/24 correct without it vs 21/24 with 57 words. The
+  // dictionary still reaches cleanup and the cloud providers.
+  await t.test("local whisper is not sent the dictionary", async () => {
     setSettings(
       dictionarySettings({
         useLocalWhisper: true,
@@ -292,7 +296,7 @@ test("paths with no provider limit still send a long personal list whole", async
     );
     const seen = [];
     window.electronAPI.transcribeLocalWhisper = async (_buf, options) => {
-      seen.push(options.initialPrompt);
+      seen.push(options);
       return { success: true, text: "transcribed text" };
     };
     const manager = createManager({ getEffectiveSttLanguage: () => "auto" });
@@ -300,8 +304,28 @@ test("paths with no provider limit still send a long personal list whole", async
     const result = await manager.processWithLocalWhisper(audioBlob(), "base", {});
 
     assert.equal(result.success, true);
-    assert.equal(seen[0], manager.getCustomDictionaryPrompt());
-    assert.ok(seen[0].endsWith(", Piha"));
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].initialPrompt, undefined);
+  });
+
+  await t.test("local whisper still gets the Chinese script bias, without the dictionary", async () => {
+    setSettings(
+      dictionarySettings({
+        useLocalWhisper: true,
+        localTranscriptionProvider: "whisper",
+        personal: ["Piha"],
+      })
+    );
+    const seen = [];
+    window.electronAPI.transcribeLocalWhisper = async (_buf, options) => {
+      seen.push(options.initialPrompt);
+      return { success: true, text: "transcribed text" };
+    };
+    const manager = createManager({ getEffectiveSttLanguage: () => "zh-CN" });
+
+    await manager.processWithLocalWhisper(audioBlob(), "base", {});
+
+    assert.equal(seen[0], ZH_CN_BIAS);
   });
 });
 
@@ -371,7 +395,9 @@ test("echoes are caught with shared words in the prompt", async (t) => {
   assert.equal(manager.getPersonalDictionaryPrompt(), manager.getCustomDictionaryPrompt());
 });
 
-test("local whisper discards an echo of the personal words with shared words present", async (t) => {
+// Fork patch (sdaly2324): local whisper is sent no dictionary, so it cannot echo one.
+// Speech that happens to be dictionary words is the user's, kept without a retry.
+test("local whisper keeps dictionary words as speech, with no retry, when no prompt was sent", async (t) => {
   const { window, setSettings, createManager } = await setUp(
     t,
     "openwhispr-dictionary-local-echo-shared-"
@@ -393,7 +419,7 @@ test("local whisper discards an echo of the personal words with shared words pre
 
   const result = await manager.processWithLocalWhisper(audioBlob(), "base", {});
 
-  assert.equal(calls.length, 2, "the echo triggers the prompt-free retry");
-  assert.equal(calls[1].initialPrompt, undefined);
-  assert.equal(result.rawText, "real speech here");
+  assert.equal(calls.length, 1, "no prompt was sent, so there is nothing to retry without");
+  assert.equal(calls[0].initialPrompt, undefined);
+  assert.equal(result.rawText, "Piha, Biscuit.");
 });

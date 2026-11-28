@@ -2596,9 +2596,13 @@ registerProcessor("pcm-streaming-processor", PCMStreamingProcessor);
         options.language = language;
       }
 
-      // Add custom dictionary as initial prompt to help Whisper recognize specific words
+      // Fork patch (sdaly2324): local whisper gets NO dictionary, only the Chinese script
+      // bias (null when the language needs none). As an initial_prompt the dictionary made
+      // long dictations collapse to one tag ([Music], [BEEP]): replayed audio 24/24 correct
+      // without it vs 21/24 with 57 words. The dictionary still reaches cleanup and the
+      // cloud providers. customDictionaryPrompt stays in the echo check, which is harmless.
       const customDictionaryPrompt = this.getCustomDictionaryPrompt();
-      const dictionaryPrompt = this.getWhisperPrompt();
+      const dictionaryPrompt = this.getWhisperPrompt(getSettings(), null);
       // Shared words dilute the echo filter's word share, so an echo of the
       // user's own words is checked on its own too (see isDictionaryEcho).
       const personalDictionaryPrompt = this.getPersonalDictionaryPrompt();

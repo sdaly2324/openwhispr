@@ -118,6 +118,27 @@ test("skipDecoderThresholds omits the raised fields so the server keeps its defa
   assert.equal(fieldValue(body, "response_format"), "json");
 });
 
+// Fork patch (sdaly2324): non-speech tokens like [BEEP] / [Music] are suppressed on every
+// local request. The start chime leaks into the mic and was transcribed as "[BEEP]", and a
+// long dictation could collapse to one such tag; suppress_nst prevented both on replayed audio.
+test("asks the server to suppress non-speech tokens on every request", async (t) => {
+  const { server, port, getBody } = await startCapturingServer();
+  t.after(() => server.close());
+
+  const manager = createManager(port);
+  await manager.transcribe(Buffer.from("audio"), { language: "en" });
+  assert.equal(fieldValue(getBody(), "suppress_nst"), "true");
+});
+
+test("suppresses non-speech tokens even when the decoder thresholds are skipped", async (t) => {
+  const { server, port, getBody } = await startCapturingServer();
+  t.after(() => server.close());
+
+  const manager = createManager(port);
+  await manager.transcribe(Buffer.from("audio"), { language: "en", skipDecoderThresholds: true });
+  assert.equal(fieldValue(getBody(), "suppress_nst"), "true");
+});
+
 test("transcribeLocalWhisper plumbs skipDecoderThresholds to the server request (meeting chunks)", async () => {
   const manager = new WhisperManager();
   const captured = [];

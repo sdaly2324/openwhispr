@@ -52,6 +52,13 @@ const INFERENCE_DECODER_FIELDS = Object.freeze({
   logprob_thold: "-1.25",
 });
 
+// Fork patch (sdaly2324): sent on EVERY local request, meeting chunks included, so
+// whisper.cpp never emits non-speech tokens ([BEEP], [Music], (signal sound)). The
+// dictation start chime plays through the speakers into the open mic and came back as a
+// leading "[BEEP]"; a long dictation could also collapse to a single such tag. Replayed
+// audio: the leading tag gone 3/3 with every word kept, collapses 0/24 vs 3/24.
+const SUPPRESS_NON_SPEECH_FIELD = Object.freeze({ suppress_nst: "true" });
+
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
@@ -1021,14 +1028,15 @@ class WhisperServerManager extends EventEmitter {
         `${language || "auto"}\r\n`
     );
 
-    if (!skipDecoderThresholds) {
-      for (const [name, value] of Object.entries(INFERENCE_DECODER_FIELDS)) {
-        parts.push(
-          `--${boundary}\r\n` +
-            `Content-Disposition: form-data; name="${name}"\r\n\r\n` +
-            `${value}\r\n`
-        );
-      }
+    const decoderFields = skipDecoderThresholds
+      ? SUPPRESS_NON_SPEECH_FIELD
+      : { ...INFERENCE_DECODER_FIELDS, ...SUPPRESS_NON_SPEECH_FIELD };
+    for (const [name, value] of Object.entries(decoderFields)) {
+      parts.push(
+        `--${boundary}\r\n` +
+          `Content-Disposition: form-data; name="${name}"\r\n\r\n` +
+          `${value}\r\n`
+      );
     }
 
     // Add initial prompt for custom dictionary words
