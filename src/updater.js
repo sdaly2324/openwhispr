@@ -64,9 +64,12 @@ class UpdateManager {
     );
     autoUpdater.httpExecutor = this.httpExecutor;
 
+    // Fork patch (sdaly2324): update only from the fork's releases. An official release
+    // would replace this patched build (suppress_nst, no dictionary to local Whisper)
+    // without a word - that is how the leading [BEEP] came back on 2026-12-07.
     autoUpdater.setFeedURL({
       provider: "github",
-      owner: "OpenWhispr",
+      owner: "sdaly2324",
       repo: "openwhispr",
       private: false,
     });

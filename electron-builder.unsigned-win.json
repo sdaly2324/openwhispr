@@ -3,6 +3,13 @@
   "extraMetadata": {
     "windowsTrayIdentity": false
   },
+  "publish": {
+    "provider": "github",
+    "owner": "sdaly2324",
+    "repo": "openwhispr",
+    "private": false,
+    "releaseType": "release"
+  },
   "win": {
     "azureSignOptions": null,
     "forceCodeSigning": false
