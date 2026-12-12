@@ -73,6 +73,11 @@ class UpdateManager {
       repo: "openwhispr",
       private: false,
     });
+    // Fork patch (sdaly2324): fork versions are "<upstream>-sean.<n>" (1.12.6-sean.1), which semver
+    // calls a pre-release; electron-updater skips those unless allowed. The installed version's
+    // "sean" channel then limits it to -sean.* tags. NOTE for macOS builds: the channel set below
+    // (latest-arm64 / latest-x64) would replace "sean" - fix that before shipping a Mac build.
+    autoUpdater.allowPrerelease = true;
 
     // Use arch-specific update channel on macOS to prevent arm64/x64
     // from downloading mismatched artifacts. Both builds publish to the

@@ -37,8 +37,25 @@ function feedUrlsSetBy(t) {
   };
   const UpdateManager = require(updaterModulePath);
   new UpdateManager();
+  feeds.autoUpdater = autoUpdater;
   return feeds;
 }
+
+// Fork versions are "<upstream>-sean.<n>" (1.12.6-sean.1). semver calls that a pre-release, which
+// electron-updater skips unless allowPrerelease is on; with it on and the installed version on the
+// "sean" channel, only -sean.* tags are considered (GitHubProvider), so a plain upstream-style tag on
+// the fork is never offered.
+test("pre-releases are allowed, so -sean.N fork versions are offered", (t) => {
+  const { autoUpdater } = feedUrlsSetBy(t);
+
+  assert.equal(autoUpdater.allowPrerelease, true);
+});
+
+test("the app's version is an upstream version plus -sean.N", () => {
+  const { version } = require("../../package.json");
+
+  assert.match(version, /^\d+\.\d+\.\d+-sean\.\d+$/);
+});
 
 test("the update feed is the fork's GitHub releases, never upstream's", (t) => {
   const feeds = feedUrlsSetBy(t);

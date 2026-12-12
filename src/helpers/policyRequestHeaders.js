@@ -1,4 +1,4 @@
-const { isCanonicalAppVersion } = require("./appVersion");
+const { isCanonicalAppVersion, upstreamAppVersion } = require("./appVersion");
 
 const POLICY_CAPABILITY_VERSION = "1";
 // Features this build can actually run. The server gates Hosted STT on these
@@ -25,7 +25,8 @@ function withPolicyRequestHeaders(headers, appVersion, workspaceId = null) {
     {
       ...headers,
       "x-openwhispr-policy-version": POLICY_CAPABILITY_VERSION,
-      "x-openwhispr-version": appVersion,
+      // Fork patch (sdaly2324): OpenWhispr's servers get the upstream version, never "-sean.N".
+      "x-openwhispr-version": upstreamAppVersion(appVersion),
       "x-openwhispr-capabilities": CLIENT_CAPABILITIES,
     },
     workspaceId
