@@ -3771,6 +3771,12 @@ test("a redirect refused for custom headers is named on retry and upload", async
 });
 
 test("local Whisper file upload and history retry use account-scoped tiered dictionary and VAD-free echo recovery", async (t) => {
+  // Fork patch (sdaly2324): covers the dictionary path the fork turns off by default.
+  const { forkPatch } = require("../../src/helpers/localWhisperDictionary");
+  forkPatch.sendDictionary = true;
+  t.after(() => {
+    forkPatch.sendDictionary = false;
+  });
   const IPCHandlers = require(handlersModulePath);
   const previousWhisper = whisperBehavior;
   const previousVad = fakeThis._resolveWhisperVadOptions;

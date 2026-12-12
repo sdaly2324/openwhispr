@@ -3,7 +3,12 @@ const assert = require("node:assert/strict");
 const {
   buildLocalWhisperDictionaryPrompt,
   transcribeWithDictionary,
+  forkPatch,
 } = require("../../src/helpers/localWhisperDictionary");
+
+// Fork patch (sdaly2324): these upstream tests cover the dictionary-prompt path, which
+// the fork turns off; localWhisperDictionaryForkPatch.test.js covers the fork default.
+forkPatch.sendDictionary = true;
 
 const DICT = ["OpenWhispr", "Parakeet", "Alcahest", "Chromium", "TypeScript", "Electron"];
 

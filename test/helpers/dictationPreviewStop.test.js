@@ -400,6 +400,12 @@ test("a preview refusal is reported by one stop only", async (t) => {
 });
 
 test("local Whisper live preview sends tiered dictionary prompt and discards echo/fragment chunks without retrying", async (t) => {
+  // Fork patch (sdaly2324): covers the dictionary path the fork turns off by default.
+  const { forkPatch } = require("../../src/helpers/localWhisperDictionary");
+  forkPatch.sendDictionary = true;
+  t.after(() => {
+    forkPatch.sendDictionary = false;
+  });
   const IPCHandlers = require(handlersModulePath);
   const whisperCalls = [];
   const outcomes = [

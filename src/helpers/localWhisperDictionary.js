@@ -11,6 +11,10 @@ const { dictionaryWordKey } = require("../utils/dictionaryWordKey");
 // same utterance without bias, not rescued multi-word speech.
 const MIN_UNIQUE_WORD_GAIN = 2;
 
+// Fork patch (sdaly2324): false = never send the dictionary to local Whisper (the
+// proven cause of long dictations collapsing to one sound tag). Mutable only for tests.
+const forkPatch = { sendDictionary: false };
+
 const loadCap = () => import("../utils/dictionaryPromptCap.js");
 const loadEcho = () => import("../utils/dictionaryEchoFilter.js");
 
@@ -95,6 +99,11 @@ async function transcribeWithDictionary(
   if (hasCallerPrompt) return whisperManager.transcribeLocalWhisper(audio, options);
 
   const baseOptions = omitInitialPrompt(options);
+  // Fork patch (sdaly2324): local Whisper gets NO dictionary prompt on these paths either
+  // (live preview, file upload, retranscribe) - see audioManager's final pass for the
+  // evidence. Upstream's tests set forkPatch.sendDictionary = true to keep covering the
+  // dormant path below.
+  if (!forkPatch.sendDictionary) return whisperManager.transcribeLocalWhisper(audio, baseOptions);
   const spec = await buildPromptSpec(dictionary);
   if (!spec) return whisperManager.transcribeLocalWhisper(audio, baseOptions);
 
@@ -164,4 +173,4 @@ async function transcribeWithDictionary(
   return stripped === result.text ? result : { ...result, text: stripped };
 }
 
-module.exports = { buildLocalWhisperDictionaryPrompt, transcribeWithDictionary };
+module.exports = { buildLocalWhisperDictionaryPrompt, transcribeWithDictionary, forkPatch };
