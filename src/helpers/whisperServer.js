@@ -43,11 +43,16 @@ const {
 
 const PORT_RANGE_START = 8178;
 const PORT_RANGE_END = 8199;
-const STARTUP_TIMEOUT_MS = 30000;
+// 90 s, not 30: on a machine that is paging hard a CUDA or CPU cold start of even the
+// small model took over 30 s, so every attempt was declared failed and the dictation lost.
+const STARTUP_TIMEOUT_MS = 90000;
 // Vulkan cold starts compile shaders and load the full model before the port binds. See #698.
 const VULKAN_STARTUP_TIMEOUT_MS = 120000;
 const HEALTH_CHECK_INTERVAL_MS = 5000;
 const HEALTH_CHECK_TIMEOUT_MS = 2000;
+// A busy or paging machine can make a healthy server miss one 2 s check. Only this many
+// misses in a row mark it not ready, and the next good check makes it ready again.
+const HEALTH_MISSES_BEFORE_NOT_READY = 3;
 const PROCESS_EXIT_WAIT_MS = 2000;
 const PROCESS_EXIT_POLL_INTERVAL_MS = 50;
 // How long a startup failure waits for an exited child's stdio to drain
@@ -1060,15 +1065,23 @@ class WhisperServerManager extends EventEmitter {
 
   startHealthCheck() {
     this.stopHealthCheck();
+    let missesInARow = 0;
     this.healthCheckInterval = setInterval(async () => {
       if (!this.isRemote && !this.process) {
         this.stopHealthCheck();
         return;
       }
-      if (!(await this.checkHealth())) {
-        debugLogger.warn("whisper-server health check failed");
-        this.ready = false;
+      if (await this.checkHealth()) {
+        if (missesInARow >= HEALTH_MISSES_BEFORE_NOT_READY && (this.isRemote || this.process)) {
+          debugLogger.info("whisper-server answering again; ready restored");
+          this.ready = true;
+        }
+        missesInARow = 0;
+        return;
       }
+      missesInARow += 1;
+      debugLogger.warn("whisper-server health check failed", { missesInARow });
+      if (missesInARow >= HEALTH_MISSES_BEFORE_NOT_READY) this.ready = false;
     }, HEALTH_CHECK_INTERVAL_MS);
   }
 
@@ -1503,6 +1516,7 @@ class WhisperServerManager extends EventEmitter {
 }
 
 module.exports = WhisperServerManager;
+module.exports.STARTUP_TIMEOUT_MS = STARTUP_TIMEOUT_MS;
 module.exports.buildWhisperServerArgs = buildWhisperServerArgs;
 module.exports.buildWhisperSpawnEnv = buildWhisperSpawnEnv;
 module.exports.INFERENCE_DECODER_FIELDS = INFERENCE_DECODER_FIELDS;
