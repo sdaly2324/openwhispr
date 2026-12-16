@@ -12,6 +12,15 @@
 import CoreAudio
 import Foundation
 
+// CoreAudio's process-object selectors arrived in the macOS 14 / 14.2 SDKs. Declared here (same
+// FourCC values as AudioHardware.h, read back from an Apple-SDK build of this helper) so the
+// helper also compiles on the macOS 13 SDK, the newest a macOS 12 machine can build with.
+// Where the OS lacks process objects the query fails and the listener uses aggregate mode.
+let kAudioHardwarePropertyProcessObjectList: AudioObjectPropertySelector = 0x7072_7323  // 'prs#'
+let kAudioProcessPropertyPID: AudioObjectPropertySelector = 0x7070_6964  // 'ppid'
+let kAudioProcessPropertyIsRunningInput: AudioObjectPropertySelector = 0x7069_7269  // 'piri'
+let kAudioProcessPropertyBundleID: AudioObjectPropertySelector = 0x7062_6964  // 'pbid'
+
 enum ListenerMode {
     case none
     case process
