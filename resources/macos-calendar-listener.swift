@@ -125,6 +125,9 @@ struct SnapshotMessage: Encodable {
 
 func permissionStatus() -> String {
     let status = EKEventStore.authorizationStatus(for: .event)
+    // The macOS 14 EventKit API needs the macOS 14 SDK (Swift 5.9+); an older SDK, as on a
+    // macOS 12 build machine, compiles only the pre-14 path, which is what runs there.
+    #if compiler(>=5.9)
     if #available(macOS 14.0, *) {
         switch status {
         case .fullAccess: return "granted"
@@ -134,6 +137,7 @@ func permissionStatus() -> String {
         default: return "denied"
         }
     }
+    #endif
     switch status {
     case .authorized: return "granted"
     case .denied: return "denied"
@@ -362,11 +366,15 @@ case "notDetermined" where requestAccess:
             }
         }
     }
+    #if compiler(>=5.9)  // macOS 14 SDK; see permissionStatus()
     if #available(macOS 14.0, *) {
         eventStore.requestFullAccessToEvents(completion: completion)
     } else {
         eventStore.requestAccess(to: .event, completion: completion)
     }
+    #else
+    eventStore.requestAccess(to: .event, completion: completion)
+    #endif
 default:
     // denied / restricted / notDetermined without --request: nothing to stream
     exit(0)

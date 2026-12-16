@@ -29,6 +29,17 @@ if (!swiftTarget) {
   process.exit(1);
 }
 
+// Core Audio process taps need the macOS 14.2 SDK. A macOS 12 build machine has at most the
+// 13 SDK; audioTapManager.js only runs the tap on macOS 14.2+, so such a build ships without it.
+const sdkVersion = spawnSync("xcrun", ["--show-sdk-version"], { encoding: "utf8" }).stdout?.trim();
+const [sdkMajor = 0, sdkMinor = 0] = (sdkVersion || "").split(".").map(Number);
+if (sdkVersion && (sdkMajor < 14 || (sdkMajor === 14 && sdkMinor < 2))) {
+  console.warn(
+    `[audio-tap] Warning: macOS SDK ${sdkVersion} has no Core Audio taps (14.2+); skipping macos-audio-tap`
+  );
+  process.exit(0);
+}
+
 const projectRoot = path.resolve(__dirname, "..");
 const swiftSource = path.join(projectRoot, "resources", "macos-audio-tap.swift");
 const outputDir = path.join(projectRoot, "resources", "bin");
